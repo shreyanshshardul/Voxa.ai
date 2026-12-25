@@ -1,5 +1,4 @@
 
-import OpenAI from "openai";
 import "dotenv/config";
 import useRoute from "./routes/chat.route.js";
 import mongoose from "mongoose";
@@ -9,25 +8,37 @@ import cors from "cors";
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// CORS Configuration
-const corsOptions = {
-    origin: "https://voxa-ai-brown.vercel.app",
+// CORS - allow your Vercel frontend
+app.use(cors({
+    origin: [
+        "https://voxa-ai-brown.vercel.app"
+    ],
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true
-};
+}));
 
-app.use(cors(corsOptions));
+// Log every incoming request
+app.use((req, res, next) => {
+    console.log("REQUEST:", req.method, req.url);
+    console.log("ORIGIN:", req.headers.origin);
+    next();
+});
+
 app.use(express.json());
 
-// Routes
+// Health check
+app.get("/", (req, res) => {
+    res.json({ status: "Backend is running" });
+});
+
+// API routes
 app.use("/api/v1", useRoute);
 
 (async () => {
     try {
         if (!process.env.DB_CONNECTION) {
-            console.log("DB_CONNECTION environment variable not found!");
-            process.exit(1);
+            throw new Error("DB_CONNECTION not found");
         }
 
         await mongoose.connect(process.env.DB_CONNECTION);
@@ -38,8 +49,7 @@ app.use("/api/v1", useRoute);
         });
 
     } catch (err) {
-        console.log("Failed to start the server");
-        console.log(err);
+        console.log("Failed to start server:", err);
         process.exit(1);
     }
 })();
